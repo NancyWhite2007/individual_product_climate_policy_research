@@ -30,8 +30,9 @@ from lib.load import (
     verification_events,
     version_text,
     versions,
+    asset_bytes,
 )
-from lib.source import BACKUPS, DB_PATH, asset_bytes, connect
+from lib.source import BACKUPS, DB_PATH, connect
 
 STAGES = ["申报", "项目入库", "审核", "授信", "实际到账", "贴息/担保支付"]
 

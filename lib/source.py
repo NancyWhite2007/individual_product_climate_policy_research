@@ -11,8 +11,20 @@ LIBRARY = (
     / "data"
     / "library.sqlite"
 )
-DB_PATH = Path(os.environ["POLICY_LIBRARY_DB"]) if os.environ.get("POLICY_LIBRARY_DB") else LIBRARY
+BUNDLED = ROOT / "corpus" / "library.sqlite"
 LOCAL = ROOT / "data" / "local_notes.sqlite"
+
+
+def resolve_db():
+    override = os.environ.get("POLICY_LIBRARY_DB")
+    if override:
+        return Path(override)
+    if LIBRARY.exists():
+        return LIBRARY
+    return BUNDLED
+
+
+DB_PATH = resolve_db()
 BACKUPS = ROOT / "data" / "backups"
 
 
