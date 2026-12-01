@@ -1,0 +1,50 @@
+{
+  "空气月表行数": 284936,
+  "城市数": 376,
+  "重复键": 0,
+  "整市试点": [
+    "三明",
+    "丽水",
+    "保定",
+    "信阳",
+    "兰州",
+    "包头",
+    "太原",
+    "柳州",
+    "湘潭",
+    "滁州",
+    "长治",
+    "阜新"
+  ],
+  "同省对照城市数": 105,
+  "气象月表行数": 34752,
+  "已复制结果": [
+    "scm_fit.csv",
+    "scm_weights.csv",
+    "scm_path.csv",
+    "scm_gap.csv",
+    "its_city_estimates.csv",
+    "its_pooled_estimates.csv",
+    "its_counterfactual.csv"
+  ],
+  "污染物": [
+    "AQI",
+    "CO",
+    "NO2",
+    "O3",
+    "O3_8h",
+    "PM10",
+    "PM25",
+    "SO2"
+  ],
+  "未放置": [
+    "panel/air_policy_zones.csv（标准城市名,分区规则,分区）",
+    "panel/industry_dust_2017_2019.csv（城市代码,标准城市名,年份,工业烟粉尘,单位,来源）",
+    "panel/did.csv",
+    "panel/quarterly_event.csv",
+    "panel/placebo.csv"
+  ],
+  "月份规则": "非2月至少27个有效日，2月至少25个有效日，否则浓度为空",
+  "来源日表": "C:\\Users\\17064\\.cursor\\数据分析课程\\气候金融项目（research）\\空气质量_quotsoft\\city_day_air.csv",
+  "来源附加污染物": "C:\\Users\\17064\\.cursor\\数据分析课程\\气候金融项目（research）\\空气质量_quotsoft\\city_day_air_pollutants.csv"
+}
