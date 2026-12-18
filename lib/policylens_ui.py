@@ -2,6 +2,11 @@
 
 from __future__ import annotations
 
+from html import escape
+from pathlib import Path
+from urllib.parse import urlsplit
+
+import altair as alt
 import pandas as pd
 import streamlit as st
 
@@ -26,6 +31,7 @@ from lib.policylens_data import (
 
 PAGES = (
     "区域图谱",
+    "地级下钻",
     "地区对比",
     "工具对比",
     "政策响应链",
@@ -46,15 +52,41 @@ POLICY_FIELDS = (
 )
 
 
+def _safe_link(url: object, label: str) -> str:
+    try:
+        url = str(url).strip()
+        if urlsplit(url).scheme not in {"https", "http"} or not urlsplit(url).hostname:
+            return ""
+    except ValueError:
+        return ""
+    return f'<a href="{escape(url, quote=True)}" target="_blank" rel="noopener noreferrer">{escape(label)}</a>'
+
+
+def _hero(bundle: Bundle) -> None:
+    style = Path(__file__).with_name("policylens_style.css").read_text(encoding="utf-8")
+    st.html("<style>" + style + "</style>")
+    n = bundle.national_provincial["level"].eq("国家级").sum()
+    p = bundle.national_provincial["level"].eq("省级").sum()
+    c = bundle.prefecture["record_status"].eq("policy").sum()
+    metrics = ((n, "国家级政策"), (p, "省级政策"), (c, "地级主表"), (len(bundle.execution), "执行证据"))
+    stats = "".join(f'<div class="pl-stat"><b>{value:,}</b><span>{label}</span></div>' for value, label in metrics)
+    st.html(
+        '<div class="pl-top"><div class="pl-brand"><span class="pl-logo" aria-hidden="true">P</span>PolicyLens</div>'
+        '<span class="pl-pill">阶段性政策数据</span></div>'
+        '<section class="pl-hero"><div><div class="pl-eyebrow">POLICY ANALYTICS</div>'
+        '<h1>一张图读懂各地政策侧重</h1><p>看各地把政策重点放在哪，再沿国家、省、市追到实际执行。</p></div>'
+        f'<div class="pl-stats">{stats}</div></section>'
+    )
+
+
 def render(bundle: Bundle) -> None:
-    st.sidebar.title("PolicyLens")
-    st.sidebar.caption("比较同一目标下各地用了什么政策工具，以及记录推进到了哪一步。")
-    page = st.sidebar.radio("页面", PAGES)
-    _sidebar_note()
+    _hero(bundle)
+    page = st.segmented_control("分析视图", PAGES, default=PAGES[0], selection_mode="single", label_visibility="collapsed") or PAGES[0]
     if bundle.checks:
-        st.sidebar.warning("数据校验与对照快照不一致：" + "；".join(bundle.checks))
+        st.warning("数据校验与对照快照不一致：" + "；".join(bundle.checks))
     {
         "区域图谱": page_matrix,
+        "地级下钻": lambda data: page_matrix(data, drill=True),
         "地区对比": page_compare,
         "工具对比": page_tools,
         "政策响应链": page_chains,
@@ -62,6 +94,8 @@ def render(bundle: Bundle) -> None:
         "落地与效果": page_execution,
         "数据说明": page_about,
     }[page](bundle)
+    st.divider()
+    st.caption("地级数据为阶段性收录。未收录不等于没有政策；执行记录不计入政策数量。")
 
 
 def page_missing(message: str) -> None:
@@ -75,24 +109,26 @@ def page_missing(message: str) -> None:
     page_about_static()
 
 
-def page_matrix(bundle: Bundle) -> None:
-    st.title("区域图谱")
-    st.caption("没有已确认许可和公开展示条件的底图，这里用可下钻的地区矩阵。格子里的字是收录状态，不是强度排名。")
+def page_matrix(bundle: Bundle, drill: bool = False) -> None:
+    st.header("地级下钻" if drill else "区域图谱")
+    st.caption("按地区显示政策收录量、主题占比或主题多样性。颜色深浅表示当前指标，不代表政策强度。")
     years = _years(bundle)
     families = family_options(bundle.taxonomy)
-    c1, c2, c3, c4 = st.columns(4)
+    filters = st.container(border=True)
+    c1, c2, c3, c4 = filters.columns(4)
     year_pick = c1.multiselect("年份", years, placeholder="全部年份")
     theme_l1 = c2.selectbox("一级主题", [""] + [code for code, _ in families], format_func=lambda code: "全部一级主题" if code == "" else dict(families)[code])
     themes = l2_options(bundle.taxonomy, theme_l1)
     theme_l2 = c3.selectbox("二级主题", [""] + [code for code, _ in themes], format_func=lambda code: "全部二级主题" if code == "" else dict(themes)[code])
     metric = c4.selectbox("格子内容", ["count", "share", "diversity"], format_func=lambda key: {"count": "已收录量", "share": "主题占比", "diversity": "二级主题数"}[key])
-    level = st.radio("层级", ["省级", "地级"], horizontal=True)
-    include_partial = st.checkbox("计入局部适用", value=False)
-    include_historical = st.checkbox("显示历史辖区", value=False)
+    opts = filters.columns(3)
+    level = "地级" if drill else opts[0].radio("层级", ["省级", "地级"], horizontal=True)
+    include_partial = opts[1].checkbox("计入局部适用", value=False, key=f"atlas-partial-{drill}")
+    include_historical = opts[2].checkbox("显示历史辖区", value=False, key=f"atlas-history-{drill}")
     parent = ""
     if level == "地级":
         provinces = _province_options(bundle)
-        parent = st.selectbox("下钻省份", [code for code, _ in provinces], format_func=lambda code: dict(provinces)[code], index=_index(provinces, "210000"))
+        parent = filters.selectbox("下钻省份", [code for code, _ in provinces], format_func=lambda code: dict(provinces)[code], index=_index(provinces, "210000"))
         name = dict(provinces)[parent]
         if name in {"北京市", "天津市", "上海市", "重庆市"}:
             st.info(f"{name}按实际发文层级保留在省级，不虚设地级单位。")
@@ -109,8 +145,52 @@ def page_matrix(bundle: Bundle) -> None:
         theme_l2=theme_l2,
         metric=metric,
     )
-    st.dataframe(_with_bar(frame), width="stretch", hide_index=True)
+    if frame.empty:
+        st.info("当前省份没有可展示的地级辖区。")
+        return
+    left, right = st.columns([1.8, 1])
+    grid = left.container(border=True)
+    grid.subheader("地级地区分布" if level == "地级" else "省域分布")
+    grid.html(_region_tiles(frame))
+    details = right.container(border=True)
+    details.subheader("地区档案")
+    choices = dict(zip(frame["代码"], frame["地区"]))
+    code = details.selectbox("查看地区", list(choices), format_func=choices.get, key=f"atlas-region-{level}-{parent}")
+    record = frame[frame["代码"].eq(code)].iloc[0]
+    details.metric(choices[code], str(record["展示"]))
+    details.caption(str(record["状态"]))
+    selected = search_policies(
+        bundle.policies, years=year_pick or None,
+        province_code=code if level == "省级" else "", prefecture_code=code if level == "地级" else "",
+        theme_l1=theme_l1, theme_l2=theme_l2, include_partial=include_partial,
+        include_historical=include_historical,
+    )
+    details.markdown("**相关政策**")
+    for _, row in selected.head(5).iterrows():
+        link = _safe_link(row["source_url"], str(row["title"]))
+        details.html(f'<div>{link or escape(str(row["title"]))}</div>')
+    if selected.empty:
+        details.caption("当前筛选没有匹配记录。")
     _legend()
+    with st.expander("查看分布明细表"):
+        st.dataframe(frame.drop(columns=["父省"], errors="ignore"), width="stretch", hide_index=True)
+
+
+def _region_tiles(frame: pd.DataFrame) -> str:
+    labels = frame["展示"].astype(str)
+    parts = labels.str.extract(r"^(\d+)/(\d+)$")
+    denominator = pd.to_numeric(parts[1], errors="coerce").replace(0, float("nan"))
+    shares = pd.to_numeric(parts[0], errors="coerce") / denominator
+    nums = shares.fillna(pd.to_numeric(labels, errors="coerce"))
+    peak = nums.max()
+    cards = []
+    for i, (_, row) in enumerate(frame.iterrows()):
+        value = nums.iloc[i]
+        colour = "empty" if pd.isna(value) or value <= 0 else str(min(4, 1 + int(4 * value / peak)))
+        title = escape(str(row["地区"]))
+        label = escape(str(row["展示"]))
+        cards.append(f'<div class="pl-region pl-region-{colour}"><b>{title}</b><span>{label}</span></div>')
+    return '<div class="pl-grid">' + "".join(cards) + "</div>"
 
 
 def page_compare(bundle: Bundle) -> None:
@@ -167,7 +247,9 @@ def page_compare(bundle: Bundle) -> None:
             ]
         )
         kind = "city"
-    st.dataframe(split, width="stretch", hide_index=True)
+    if left_code == right_code:
+        st.info("当前选择了同一个地区。换一个地区即可比较差异。")
+    _comparison_cards(split)
     st.caption(denominator_note(theme_l1, theme_l2))
     table = composition(
         left["policies"],
@@ -182,8 +264,15 @@ def page_compare(bundle: Bundle) -> None:
         theme_l2=theme_l2,
         taxonomy=bundle.taxonomy,
     )
-    st.dataframe(_composition_view(table, str(left["name"]), str(right["name"])), width="stretch", hide_index=True)
     st.info(emphasis_note(table, str(left["name"]), str(right["name"])))
+    st.subheader("哪些主题更突出？")
+    view = _composition_view(table, str(left["name"]), str(right["name"]))
+    _difference_chart(table, str(left["name"]), str(right["name"]))
+    with st.expander("查看件数、分母和百分点差"):
+        st.dataframe(view, width="stretch", hide_index=True)
+    if kind == "city" and {str(left["name"]), str(right["name"])} == {c["city"] for c in CURATED_CASES}:
+        st.subheader("同一目标，工具有何不同？")
+        _curated_pair(bundle)
     st.caption("百分点差＝左侧份额减右侧份额。份额为 0 只说明当前收录里没有分到该类，不等于当地没有这类政策。")
 
 
@@ -217,16 +306,60 @@ def page_tools(bundle: Bundle) -> None:
     st.dataframe(view, width="stretch", hide_index=True)
     st.caption("某一工具为 0，只表示标题线索没有命中，不能据此断言另一地没有同类工具。")
     st.subheader("人工对照")
-    st.markdown("默认例子是抚顺和南京对国家空气质量改善行动的响应。比较的是写进文件的工具，不是治理效果排名。")
-    _curated_case(bundle, CURATED_CASES[0])
-    _curated_case(bundle, CURATED_CASES[1])
+    st.caption("示例：抚顺与南京对同一国家行动的不同响应。")
+    _curated_pair(bundle)
+
+
+def _comparison_cards(split: pd.DataFrame) -> None:
+    cards = []
+    for row in split.to_dict("records"):
+        counts = " · ".join(f'{escape(key)} {escape(str(value))}' for key, value in row.items() if key not in {"地区", "状态"})
+        cards.append(f'<article class="pl-compare-card"><span class="pl-tag">{escape(str(row["状态"]))}</span>'
+                     f'<h3>{escape(str(row["地区"]))}</h3><p>{counts}</p></article>')
+    st.html('<div class="pl-contrast">' + "".join(cards) + "</div>")
+
+
+def _difference_chart(table: pd.DataFrame, left: str, right: str) -> None:
+    if table.empty:
+        return
+    plot = table[["代码", "类别", "百分点差"]].copy()
+    plot["百分点差"] = pd.to_numeric(plot["百分点差"], errors="coerce")
+    plot = plot.dropna(subset=["百分点差"])
+    if plot.empty:
+        st.caption("当前没有可比较的占比分母。")
+        return
+    plot["类别"] = plot["代码"].astype(str) + " " + plot["类别"].astype(str)
+    plot["侧重方向"] = plot["百分点差"].map(lambda n: "左侧" if n >= 0 else "右侧")
+    plot["差距大小"] = plot["百分点差"].abs()
+    order = plot.sort_values("差距大小", ascending=False)["类别"].tolist()
+    chart = alt.Chart(plot).mark_bar(cornerRadius=4).encode(
+        y=alt.Y("类别:N", sort=order, title=None, axis=alt.Axis(labelLimit=210)),
+        x=alt.X("百分点差:Q", title=f"百分点差：{left} − {right}"),
+        color=alt.Color("侧重方向:N", scale=alt.Scale(domain=["左侧", "右侧"], range=["#08756e", "#a45921"]), legend=None),
+        tooltip=[alt.Tooltip("类别:N"), alt.Tooltip("百分点差:Q", format=".1f")],
+    ).properties(height=alt.Step(30))
+    st.altair_chart(chart, width="stretch")
+
+
+def _curated_pair(bundle: Bundle) -> None:
+    cards = []
+    for case in CURATED_CASES:
+        found = find_curated(bundle.policies, case["city"], case["document_no"])
+        source = "" if found.empty else _safe_link(found.iloc[0]["source_url"], "打开政策原文")
+        cards.append(f'<article class="pl-compare-card"><span class="pl-tag">{escape(case["document_no"])}</span>'
+                     f'<h3>{escape(case["city"])}</h3><p>{escape(case["reading"])}</p>{source or "当前快照未附可用原文链接。"}</article>')
+    st.html('<div class="pl-contrast">' + "".join(cards) + "</div>")
 
 
 def page_chains(bundle: Bundle) -> None:
     st.title("政策响应链")
     st.caption("只按已整理的 chain_id 和 step 展示。主题相近不会自动连成承接。执行证据缺失时留空。")
     themes = list(dict.fromkeys(bundle.chains["theme"].tolist()))
-    theme = st.selectbox("主题", themes, index=themes.index("大气治理") if "大气治理" in themes else 0)
+    if not themes:
+        st.info("当前没有可展示的响应链。")
+        return
+    home = "大气治理" if "大气治理" in themes else themes[0]
+    theme = st.segmented_control("主题", themes, default=home) or home
     subset = bundle.chains[bundle.chains["theme"] == theme]
     chain_ids = list(dict.fromkeys(subset["chain_id"].tolist()))
     labels = {}
@@ -236,25 +369,22 @@ def page_chains(bundle: Bundle) -> None:
     default_chain = "air-320000" if "air-320000" in chain_ids else chain_ids[0]
     chain_id = st.selectbox("分支", chain_ids, index=chain_ids.index(default_chain), format_func=lambda item: labels[item])
     nodes = chain_table(bundle.chains, chain_id)
+    cards = []
     for _, node in nodes.iterrows():
         relation = str(node["relation_type"])
-        if relation == "explicit_or_approval":
-            st.markdown("━━ 实线")
-        elif relation == "related_noncausal":
-            st.markdown("┈┈ 虚线")
-        elif relation == "unverified":
-            st.markdown("┈┈ 待核")
-        st.markdown(f"**{node['step']} {node['step_label']}**　{node['title']}")
-        st.write(node["summary"] if str(node["summary"]).strip() else "（空）")
-        evidence = str(node["evidence_label"]).strip()
-        source = str(node["出处"]).strip()
-        st.caption(f"{node['连线']}　证据标签：{evidence or '（空）'}")
-        if source:
-            st.markdown(f"[打开出处]({source})")
-        else:
-            st.caption("出处留空。留空不等于当地没有实施。")
-    st.caption("未能出现在这条链上的政策，仍可在「政策检索」里按题名和文号查找。")
-
+        css = {"related_noncausal": "pl-related", "unverified": "pl-pending"}.get(relation, "")
+        edge = escape(str(node["连线"]))
+        step = escape(str(node["step"]) + " · " + str(node["step_label"]))
+        title = escape(str(node["title"]))
+        summary = escape(str(node["summary"]).strip() or "暂无可核实材料。")
+        evidence = escape(str(node["evidence_label"]).strip() or "暂无")
+        source = _safe_link(node["出处"], "打开出处") or "暂未附出处"
+        cards.append(f'<article class="pl-node {css}"><div class="pl-edge">{edge}</div>'
+                     f'<div class="pl-node-card"><span class="pl-tag">{step}</span><h3>{title}</h3>'
+                     f'<p>{summary}</p><p><small>证据：{evidence}</small></p>{source}</div></article>')
+    st.html('<div class="pl-chain">' + "".join(cards) + "</div>")
+    st.caption("实线：文件明确承接或有正式审批。虚线：同一主题，但不能确认承接。待核：没有足够证据。")
+    st.caption("未串成主线的政策仍可到「政策检索」查找，未找到执行证据不等于当地没有执行。")
 
 def page_search(bundle: Bundle) -> None:
     st.title("政策检索")
@@ -354,6 +484,14 @@ def page_execution(bundle: Bundle) -> None:
 
 def page_about(bundle: Bundle) -> None:
     page_about_static()
+    st.subheader("分类怎么读")
+    cols = st.columns(3)
+    for col, (code, label) in zip(cols, family_options(bundle.taxonomy)):
+        card = col.container(border=True)
+        card.markdown(f"**{code} · {label.removeprefix(code).strip(' ·｜|-')}**")
+        for subtype, name in l2_options(bundle.taxonomy, code):
+            card.write(f"{subtype} · {name.removeprefix(subtype).strip(' ·｜|-')}")
+    st.caption("D01–D08 描述执行阶段，不是第四个政策大类。")
     st.subheader("这次读入的数量")
     np_df = bundle.national_provincial
     pf = bundle.prefecture
@@ -386,21 +524,8 @@ def page_about_static() -> None:
     )
 
 
-def _sidebar_note() -> None:
-    st.sidebar.caption("阶段性收录，不是全国全量验收。未收录不等于没有政策。执行记录单独成表。")
-
-
 def _legend() -> None:
     st.caption("已收录·待核：快照里有政策，但本导出没有做验收。未收录：快照中没有政策，不画成 0。筛选下无记录：该地区有别的政策，只是没进当前年份或主题。不适用：台港澳不在这批地级采集里；直辖市不虚设地级。历史辖区默认不进入现行比较。")
-
-
-def _with_bar(frame: pd.DataFrame) -> pd.DataFrame:
-    view = frame.drop(columns=["父省"], errors="ignore").copy()
-    numeric = pd.to_numeric(view["展示"], errors="coerce")
-    maximum = numeric.max()
-    if pd.notna(maximum) and maximum > 0:
-        view["条形"] = numeric.map(lambda value: "" if pd.isna(value) else "█" * max(1, int(round(12 * value / maximum))))
-    return view
 
 
 def _composition_view(table: pd.DataFrame, left: str, right: str) -> pd.DataFrame:
@@ -411,24 +536,6 @@ def _composition_view(table: pd.DataFrame, left: str, right: str) -> pd.DataFram
     view[f"{right} n/N"] = view.apply(lambda row: _ratio(row["乙n"], row["乙N"]), axis=1)
     view["百分点差"] = view["百分点差"].map(lambda value: "—" if pd.isna(value) else f"{value:.1f}")
     return view[["代码", "类别", f"{left} n/N", f"{right} n/N", "百分点差"]]
-
-
-def _curated_case(bundle: Bundle, case: dict[str, str]) -> None:
-    found = find_curated(bundle.policies, case["city"], case["document_no"])
-    st.markdown(f"**{case['city']} · {case['document_no']}**")
-    st.write(case["reading"])
-    if found.empty:
-        st.warning("当前数据里没有这份文号。")
-        return
-    row = found.iloc[0]
-    st.write(str(row["title"]))
-    scope = str(row["scope"]).strip()
-    st.write(f"适用范围：{scope or '（空）'}")
-    url = str(row["source_url"]).strip()
-    if url:
-        st.markdown(f"[打开原文]({url})")
-    else:
-        st.caption("来源链接：（空）")
 
 
 def _policy_view(frame: pd.DataFrame) -> pd.DataFrame:
