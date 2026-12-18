@@ -102,7 +102,7 @@ def build_snapshot(bundle: Bundle) -> dict:
 def render_v6(bundle: Bundle) -> None:
     st.html(
         '<style>.stApp{background:#f5f8f8}'
-        '[data-testid="stHeader"]{background:transparent;height:0}'
+        '[data-testid="stHeader"]{display:none!important}'
         '[data-testid="stMainBlockContainer"]{max-width:none;padding:0!important}'
         'iframe[title$=".PolicyLens"]{display:block;border:none;width:100%}'
         '</style>'
