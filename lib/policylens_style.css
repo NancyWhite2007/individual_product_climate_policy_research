@@ -29,3 +29,14 @@
 .pl-tag{background:#e1efed;color:#24535d;border-radius:5px;padding:3px 6px;font-size:12px;font-weight:650}.pl-contrast{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
 @media(max-width:1020px){.pl-hero{align-items:flex-start;flex-direction:column}.pl-chain{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:620px){[data-testid=stAppViewContainer] .block-container{padding:2.2rem .9rem 1.6rem}.pl-hero{padding:16px;gap:12px}.pl-stats{display:grid;width:100%;grid-template-columns:repeat(2,minmax(0,1fr));row-gap:8px}.pl-stat b{font-size:21px}.pl-chain,.pl-contrast{grid-template-columns:1fr}.pl-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Map geometry remains in the unmodified standard map; policy pins are a separate layer. */
+.pl-map-figure{margin:0}
+.pl-map-canvas{position:relative;isolation:isolate;width:100%;aspect-ratio:1268 / 925;border-radius:12px;background:#fff;box-shadow:inset 0 0 0 1px #e0ece7}
+.pl-map-canvas img{display:block;width:100%;height:auto;border-radius:12px}
+.pl-map-pin{position:absolute;z-index:1;left:var(--x);top:var(--y);transform:translate(-50%,-50%);width:clamp(10px,1.45vw,19px);height:clamp(10px,1.45vw,19px);border-radius:50%;background:var(--pin);color:#fff!important;border:1.8px solid #fff;box-shadow:0 1px 4px #17473a75;text-decoration:none!important;transition:scale .14s ease, box-shadow .14s ease}
+.pl-map-pin:hover,.pl-map-pin:focus-visible,.pl-map-pin.is-selected{z-index:2;scale:1.22;box-shadow:0 0 0 2px #0e5141,0 2px 5px #17473a80;outline:none}
+.pl-map-caption{display:grid;gap:.28rem;color:#52665f;font-size:.82rem;line-height:1.5;padding:.75rem .12rem .1rem}
+.pl-map-key{display:flex;align-items:center;gap:.45rem;flex-wrap:wrap}
+.pl-map-ramp{width:82px;height:8px;border-radius:100px;display:inline-block;background:linear-gradient(90deg,#7bac9d,#438775,#206956,#104939)}
+.pl-map-caption a{margin-left:.45rem}

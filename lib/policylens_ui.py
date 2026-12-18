@@ -29,6 +29,8 @@ from lib.policylens_data import (
     tool_table,
 )
 
+from lib.policylens_map import atlas_url, china_map, metric_values
+
 PAGES = (
     "区域图谱",
     "地级下钻",
@@ -116,19 +118,27 @@ def page_matrix(bundle: Bundle, drill: bool = False) -> None:
     families = family_options(bundle.taxonomy)
     filters = st.container(border=True)
     c1, c2, c3, c4 = filters.columns(4)
-    year_pick = c1.multiselect("年份", years, placeholder="全部年份")
-    theme_l1 = c2.selectbox("一级主题", [""] + [code for code, _ in families], format_func=lambda code: "全部一级主题" if code == "" else dict(families)[code])
+    query = st.query_params
+    saved_years = [y for y in years if str(y) in query.get_all("py")]
+    year_pick = c1.multiselect("年份", years, default=saved_years, placeholder="全部年份")
+    family_codes = [""] + [code for code, _ in families]
+    family_index = family_codes.index(query.get("pt", "")) if query.get("pt", "") in family_codes else 0
+    theme_l1 = c2.selectbox("一级主题", family_codes, index=family_index, format_func=lambda code: "全部一级主题" if code == "" else dict(families)[code])
     themes = l2_options(bundle.taxonomy, theme_l1)
-    theme_l2 = c3.selectbox("二级主题", [""] + [code for code, _ in themes], format_func=lambda code: "全部二级主题" if code == "" else dict(themes)[code])
-    metric = c4.selectbox("格子内容", ["count", "share", "diversity"], format_func=lambda key: {"count": "已收录量", "share": "主题占比", "diversity": "二级主题数"}[key])
+    theme_codes = [""] + [code for code, _ in themes]
+    theme_index = theme_codes.index(query.get("ps", "")) if query.get("ps", "") in theme_codes else 0
+    theme_l2 = c3.selectbox("二级主题", theme_codes, index=theme_index, format_func=lambda code: "全部二级主题" if code == "" else dict(themes)[code])
+    metrics = {"count": "已收录量", "share": "主题占比", "diversity": "二级主题数"}
+    saved_metric = query.get("pm", "count")
+    metric = c4.selectbox("显示指标", list(metrics), index=list(metrics).index(saved_metric) if saved_metric in metrics else 0, format_func=metrics.get)
     opts = filters.columns(3)
-    level = "地级" if drill else opts[0].radio("层级", ["省级", "地级"], horizontal=True)
-    include_partial = opts[1].checkbox("计入局部适用", value=False, key=f"atlas-partial-{drill}")
-    include_historical = opts[2].checkbox("显示历史辖区", value=False, key=f"atlas-history-{drill}")
+    level = "地级" if drill else opts[0].radio("层级", ["省级", "地级"], index=int(query.get("pd") == "1"), horizontal=True)
+    include_partial = opts[1].checkbox("计入局部适用", value=query.get("pp") == "1", key=f"atlas-partial-{drill}")
+    include_historical = opts[2].checkbox("显示历史辖区", value=query.get("ph") == "1", key=f"atlas-history-{drill}")
     parent = ""
     if level == "地级":
         provinces = _province_options(bundle)
-        parent = filters.selectbox("下钻省份", [code for code, _ in provinces], format_func=lambda code: dict(provinces)[code], index=_index(provinces, "210000"))
+        parent = filters.selectbox("下钻省份", [code for code, _ in provinces], format_func=lambda code: dict(provinces)[code], index=_index(provinces, query.get("pa", "210000")))
         name = dict(provinces)[parent]
         if name in {"北京市", "天津市", "上海市", "重庆市"}:
             st.info(f"{name}按实际发文层级保留在省级，不虚设地级单位。")
@@ -148,14 +158,28 @@ def page_matrix(bundle: Bundle, drill: bool = False) -> None:
     if frame.empty:
         st.info("当前省份没有可展示的地级辖区。")
         return
-    left, right = st.columns([1.8, 1])
+    left, right = st.columns([2.15, 1])
     grid = left.container(border=True)
-    grid.subheader("地级地区分布" if level == "地级" else "省域分布")
-    grid.html(_region_tiles(frame))
     details = right.container(border=True)
     details.subheader("地区档案")
     choices = dict(zip(frame["代码"], frame["地区"]))
-    code = details.selectbox("查看地区", list(choices), format_func=choices.get, key=f"atlas-region-{level}-{parent}")
+    default = query.get("pa", "440000") if level == "省级" else next(iter(choices))
+    chosen_idx = list(choices).index(default) if default in choices else 0
+    code = details.selectbox("查看地区", list(choices), index=chosen_idx, format_func=choices.get, key=f"atlas-region-{level}-{parent}")
+    state = {
+        "py": year_pick, "pt": theme_l1, "ps": theme_l2, "pm": metric,
+        "pp": "1" if include_partial else "", "ph": "1" if include_historical else "",
+    }
+    grid.subheader("地级地区分布" if level == "地级" else "中国政策地图")
+    if level == "省级":
+        grid.html(china_map(frame, code, state, metrics[metric]))
+        with grid.expander("切换到省域卡片"):
+            st.html(_region_tiles(frame))
+        if code not in {"110000", "120000", "310000", "500000", "710000", "810000", "820000"}:
+            href = escape(atlas_url(state, code, drill=True), quote=True)
+            details.html(f'<a href="{href}" target="_top">查看本省地级政策 →</a>')
+    else:
+        grid.html(_region_tiles(frame))
     record = frame[frame["代码"].eq(code)].iloc[0]
     details.metric(choices[code], str(record["展示"]))
     details.caption(str(record["状态"]))
@@ -177,11 +201,7 @@ def page_matrix(bundle: Bundle, drill: bool = False) -> None:
 
 
 def _region_tiles(frame: pd.DataFrame) -> str:
-    labels = frame["展示"].astype(str)
-    parts = labels.str.extract(r"^(\d+)/(\d+)$")
-    denominator = pd.to_numeric(parts[1], errors="coerce").replace(0, float("nan"))
-    shares = pd.to_numeric(parts[0], errors="coerce") / denominator
-    nums = shares.fillna(pd.to_numeric(labels, errors="coerce"))
+    nums = metric_values(frame)
     peak = nums.max()
     cards = []
     for i, (_, row) in enumerate(frame.iterrows()):
