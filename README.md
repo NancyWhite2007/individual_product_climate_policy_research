@@ -69,3 +69,6 @@ streamlit run app.py
 ```
 python -m unittest tests.test_policylens
 ```
+
+### 站点第 6 版界面
+公开 Streamlit 首页采用原站点第 6 版的五个分析视图及布局。政策和执行明细由仓库已发布的 CSV 读取；不使用私密站点的数据文件或待复验台账。地图取自原版的 DataV/高德地区示意，仅作课程交流，不用于行政边界判断。地图色阶表达收录结构；条款强度仅展示已人工核读的案例，不解释政策效果。旧版原生 Streamlit 分析界面可通过 `?view=classic` 打开。
