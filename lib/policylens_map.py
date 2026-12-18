@@ -44,7 +44,7 @@ def _base_image():
 
 def atlas_url(state, code, drill=False):
     params = {"pa": code, **state, **({"pd": "1"} if drill else {})}
-    return "/?" + urlencode(params, doseq=True)
+    return "?" + urlencode(params, doseq=True)
 
 
 def _pin_text(row):
@@ -67,7 +67,7 @@ def china_map(frame, selected_code, state, metric_label):
         selected = " is-selected" if selected_code == code else ""
         url = escape(atlas_url(state, code), quote=True)
         pins.append(
-            f'<a class="pl-map-pin{selected}" href="{url}" target="_top" title="{title}" aria-label="{title}"'
+            f'<a class="pl-map-pin{selected}" href="{url}" title="{title}" aria-label="{title}"'
             f' style="--x:{100*x/WIDTH:.4f}%;--y:{100*y/HEIGHT:.4f}%;--pin:{color}">'
             '<span aria-hidden="true"></span></a>'
         )

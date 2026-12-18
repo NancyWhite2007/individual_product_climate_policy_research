@@ -177,7 +177,7 @@ def page_matrix(bundle: Bundle, drill: bool = False) -> None:
             st.html(_region_tiles(frame))
         if code not in {"110000", "120000", "310000", "500000", "710000", "810000", "820000"}:
             href = escape(atlas_url(state, code, drill=True), quote=True)
-            details.html(f'<a href="{href}" target="_top">查看本省地级政策 →</a>')
+            details.html(f'<a href="{href}">查看本省地级政策 →</a>')
     else:
         grid.html(_region_tiles(frame))
     record = frame[frame["代码"].eq(code)].iloc[0]
