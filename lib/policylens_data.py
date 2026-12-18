@@ -113,7 +113,7 @@ def load_bundle(root: Path | None = None) -> Bundle:
             message=(
                 "本地 data/ 还没有政策表："
                 + "、".join(missing)
-                + "。公开仓库只附空表头，确认前不会带上这六份 CSV。"
+                + "。仓库 data/ 里应有这六份 CSV，缺了就无法做地区比较。"
             ),
         )
     try:

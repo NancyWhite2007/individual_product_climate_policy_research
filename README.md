@@ -53,7 +53,7 @@ PolicyLens 是一个基于 Streamlit 的交互式政策数据分析产品。它�
 - `policylens_taxonomy.csv`
 - `policylens_response_chains.csv`
 
-`data/` 不进入公开仓库。`data_templates/` 里只有同名空表头，用来说明字段，不是政策样本，也不能拿来演示真实计数。
+这六份表随仓库发布，Streamlit 直接读取 `data/`。`data_templates/` 里只有同名空表头，用来对照字段，不是另一套数据。
 
 ## 如何打开
 

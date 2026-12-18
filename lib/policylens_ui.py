@@ -70,7 +70,7 @@ def page_missing(message: str) -> None:
     st.warning(message)
     st.markdown(
         "把六份 CSV 按原名放进本目录的 `data/` 后重新打开。"
-        "公开仓库里的 `data_templates/` 只有表头，不是政策样本。"
+        "`data_templates/` 只有表头，不能代替这六份表。"
     )
     page_about_static()
 

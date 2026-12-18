@@ -1,4 +1,10 @@
 .env
 .venv/
 __pycache__/
-data/
+data/*
+!data/policylens_national_provincial.csv
+!data/policylens_prefecture.csv
+!data/policylens_execution.csv
+!data/policylens_regions.csv
+!data/policylens_taxonomy.csv
+!data/policylens_response_chains.csv
