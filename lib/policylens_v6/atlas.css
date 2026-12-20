@@ -4,3 +4,13 @@
 .cmp-check{align-self:end;display:flex!important;align-items:center;gap:.5rem;padding:.55rem 0;font-size:.95rem}
 .cmp-check input{width:1.05rem;height:1.05rem;accent-color:#00756d}
 .tool-meter{display:block;margin-top:.35rem;height:.32rem;background:#ebf1f1;border-radius:.4rem;overflow:hidden}.tool-meter i{display:block;height:100%;border-radius:inherit;background:#00756d}.tool-meter.b i{background:#a45921}
+
+.data-status{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin:12px 0;padding:10px 14px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--muted);font-size:13px}
+.data-status strong{color:var(--ink)}
+.data-status.is-ok{border-left:4px solid #08756e}
+.data-status.has-warnings{border-left:4px solid #b36425;background:#fffaf3}
+.data-status details{flex-basis:100%}
+.data-status summary{cursor:pointer;color:var(--accent-dark);font-weight:600}
+.data-status ul{margin:8px 0 0;padding-left:22px}
+.data-status li{margin:4px 0}
+@media(max-width:720px){.data-status{align-items:flex-start;flex-direction:column}.data-status details{width:100%}}
