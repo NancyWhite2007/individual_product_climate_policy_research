@@ -96,6 +96,17 @@ def build_snapshot(bundle: Bundle) -> dict:
         "historical": historical,
         "prefectureCount": len(bundle.prefecture),
         "executionCount": len(bundle.execution),
+        "dataChecks": list(bundle.checks),
+        "snapshotDate": max(
+            (
+                str(value)
+                for frame in (bundle.national_provincial, bundle.prefecture, bundle.execution)
+                if "data_snapshot" in frame.columns
+                for value in frame["data_snapshot"].astype(str)
+                if value and value.lower() != "nan"
+            ),
+            default="",
+        ),
     }
 
 
