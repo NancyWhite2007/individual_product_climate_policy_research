@@ -13,6 +13,7 @@ import streamlit as st
 import streamlit.components.v1 as components
 
 from lib.policylens_data import Bundle
+from lib.policylens_insights import make_insights, chain_matches
 
 FRONTEND = Path(__file__).with_name("policylens_v6")
 _component = components.declare_component("PolicyLens", path=str(FRONTEND))
@@ -76,19 +77,23 @@ def build_snapshot(bundle: Bundle) -> dict:
             code: shape for code, shape in map_assets["shapes"].get(province, {}).items()
             if code in block["cities"] and code not in historical
         }
+    matched, gaps = chain_matches(bundle)
     chain_branches = {}
     ordered = bundle.chains.sort_values(["chain_id", "step"], kind="stable")
     for r in ordered.itertuples(index=False):
         theme = r.chain_id.split("-", 1)[0]
         extra = r.other_sources.rsplit(" ", 1)
         node = {
+            "id": r.node_id, "previous": r.previous_node_id, "step": r.step, "stepLabel": r.step_label,
             "title": r.title, "text": r.summary, "tag": r.evidence_label,
+            "match": matched.get(r.node_id), "gap": gaps.get(r.node_id),
             "edge": r.edge_label, "url": r.source_url, "relation": r.relation_type,
             "more": [[extra[1], extra[0]]] if len(extra) == 2 and extra[1].startswith(("https://", "http://")) else [],
         }
         chain_branches.setdefault(theme, {}).setdefault(r.province_name, []).append(node)
     return {
         "chainBranches": chain_branches,
+        "insights": make_insights(bundle),
         "data": national_provincial,
         "geo": map_assets["geo"],
         "cities": dict(cities),
