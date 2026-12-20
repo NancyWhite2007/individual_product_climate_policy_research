@@ -96,6 +96,18 @@ def build_snapshot(bundle: Bundle) -> dict:
         "historical": historical,
         "prefectureCount": len(bundle.prefecture),
         "executionCount": len(bundle.execution),
+        "dataStats": {
+            "national": int((bundle.national_provincial["level"] == "国家级").sum()),
+            "provincial": int((bundle.national_provincial["level"] == "省级").sum()),
+            "prefectureMain": int((bundle.prefecture["record_status"] == "policy").sum()),
+            "prefecturePartial": int((bundle.prefecture["record_status"] == "partial_scope").sum()),
+            "execution": len(bundle.execution),
+            "regionsCurrent": int(((bundle.regions["level"] == "地级") & (bundle.regions["historical"] == "0")).sum()),
+            "regionsHistorical": int(((bundle.regions["level"] == "地级") & (bundle.regions["historical"] == "1")).sum()),
+            "taxonomy": len(bundle.taxonomy),
+            "chainBranches": int(bundle.chains["chain_id"].nunique()),
+            "chainNodes": len(bundle.chains),
+        },
         "dataChecks": list(bundle.checks),
         "snapshotDate": max(
             (
